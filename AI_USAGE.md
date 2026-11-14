@@ -2,21 +2,22 @@
 
 ## Tools
 
-- ChatGPT: Used to understand the requirements, discuss the API design, explain implementation details, and troubleshoot issues.
-- Claude through OpenCode: Used to explore the repository, assist with implementation, and review code.
-- I reviewed the generated code and checked the implementation against the task requirements and tests.
+- ChatGPT: Used to understand requirements, discuss implementation decisions, review code, and troubleshoot issues.
+- Claude through OpenCode: Used to assist with implementation and testing.
+- pytest: Used to run the test suite and verify the implementation.
+- I reviewed the generated code and checked it against the task requirements.
 
 ## What AI got wrong
 
-- AI initially relied on the standard `httpx` package assumption, while this project uses `httpx2`. I checked the repository's requirements and verified the correct dependency before relying on the test setup.
-- AI-generated suggestions were not accepted blindly. I checked the implementation against the API contract, ADRs, and test results, especially for cursor pagination and domain transition rules.
+- AI-generated code and suggestions were not accepted blindly. I reviewed the implementation against the requirements and checked the behavior through tests.
+- I paid particular attention to transaction boundaries, idempotency, authorization, and rate limiting because mistakes in these areas could affect customer balances or expose account information.
 
 ## In my own words
 
-**1. Why does listParcels need a cursor rather than an offset?**
+**1. Why does a transfer to someone else's account return 404 and not 403?**
 
-Because parcels can change their state while the courier is moving through the pages. Offset pagination can skip or repeat parcels when the list changes, while a cursor keeps pagination tied to the original snapshot.
+Returning 404 hides whether another customer's account exists. This prevents someone from discovering valid account IDs that do not belong to them.
 
-**2. Which of your four operations would break the courier app if you renamed one field, and who would have to approve that change?**
+**2. What would happen to a customer if your idempotency record were written in a separate transaction after the transfer?**
 
-The `recordParcelEvent` operation would break if I renamed the `type` field in its request body, because the courier app sends that field to record delivery events. The courier app team would have to approve the API contract change before we rename it.
+If the transfer succeeds but saving the idempotency record fails, a retry may execute the same transfer again. The customer could be charged twice because the system has no record that the first request already succeeded.
